@@ -1,0 +1,798 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Pengenalan DeFi Engineering — Tokenized Vault (ERC-4626)</title>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        :root {
+            --bg-dark: #0a0e1a; --bg-slide: #0f1629; --bg-code: #1a1f35;
+            --accent-blue: #3b82f6; --accent-purple: #8b5cf6; --accent-red: #ef4444;
+            --accent-green: #10b981; --accent-orange: #f59e0b; --accent-cyan: #06b6d4;
+            --accent-pink: #ec4899; --text-primary: #f1f5f9; --text-secondary: #94a3b8; --text-dim: #64748b;
+            --border: #1e293b;
+        }
+        body { font-family: 'Inter', sans-serif; background: var(--bg-dark); color: var(--text-primary); height: 100vh; overflow: hidden; }
+
+        .slide { display: none; width: 100vw; height: 100vh; flex-direction: column; justify-content: center; padding: 60px 80px; background: var(--bg-slide); overflow-y: auto; }
+        .slide.active { display: flex; animation: fadeIn 0.4s ease-out; }
+        @keyframes fadeIn { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: translateY(0); } }
+
+        .slide-title { text-align: center; background: linear-gradient(135deg, var(--bg-dark) 0%, #1a1040 50%, var(--bg-dark) 100%); }
+        .slide-title h1 { font-size: 3rem; font-weight: 800; background: linear-gradient(135deg, var(--accent-blue), var(--accent-purple), var(--accent-cyan)); -webkit-background-clip: text; -webkit-text-fill-color: transparent; background-clip: text; margin-bottom: 20px; line-height: 1.2; }
+        .slide-title .subtitle { font-size: 1.3rem; color: var(--text-secondary); font-weight: 300; }
+        .slide-title .hero-img { width: 120px; height: 120px; margin-bottom: 30px; border-radius: 20px; object-fit: cover; }
+
+        .slide-header { margin-bottom: 30px; }
+        .slide-header h2 { font-size: 2rem; font-weight: 700; margin-bottom: 8px; display: flex; align-items: center; gap: 15px; flex-wrap: wrap; }
+        .slide-header p { font-size: 1rem; color: var(--text-secondary); }
+        .badge { font-size: 0.85rem; padding: 5px 14px; border-radius: 20px; font-weight: 500; }
+        .badge-red { background: rgba(239, 68, 68, 0.2); color: var(--accent-red); border: 1px solid var(--accent-red); }
+        .badge-green { background: rgba(16, 185, 129, 0.2); color: var(--accent-green); border: 1px solid var(--accent-green); }
+        .badge-orange { background: rgba(245, 158, 11, 0.2); color: var(--accent-orange); border: 1px solid var(--accent-orange); }
+        .badge-blue { background: rgba(59, 130, 246, 0.2); color: var(--accent-blue); border: 1px solid var(--accent-blue); }
+        .badge-purple { background: rgba(139, 92, 246, 0.2); color: var(--accent-purple); border: 1px solid var(--accent-purple); }
+        .badge-cyan { background: rgba(6, 182, 212, 0.2); color: var(--accent-cyan); border: 1px solid var(--accent-cyan); }
+
+        .content-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 30px; }
+        .content-grid.three { grid-template-columns: 1fr 1fr 1fr; }
+        .code-block { background: var(--bg-code); border: 1px solid var(--border); border-radius: 12px; padding: 20px; font-family: 'JetBrains Mono', monospace; font-size: 0.78rem; line-height: 1.6; overflow-x: auto; position: relative; margin-bottom: 15px; }
+        .code-block.vulnerable { border-color: var(--accent-red); }
+        .code-block.secure { border-color: var(--accent-green); }
+        .code-block.info { border-color: var(--accent-blue); }
+        .code-label { position: absolute; top: 10px; right: 15px; font-size: 0.7rem; padding: 3px 10px; border-radius: 15px; font-weight: 600; }
+        .label-vulnerable { background: var(--accent-red); color: white; }
+        .label-secure { background: var(--accent-green); color: white; }
+        .label-info { background: var(--accent-blue); color: white; }
+
+        .kw { color: #c678dd; } .type { color: #e5c07b; } .func { color: #61afef; } .string { color: #98c379; }
+        .comment { color: #5c6370; font-style: italic; } .number { color: #d19a66; } .modifier { color: #c678dd; }
+        .variable { color: #e06c75; } .operator { color: #56b6c2; }
+
+        .styled-list { list-style: none; padding: 0; }
+        .styled-list li { padding: 10px 0 10px 28px; position: relative; font-size: 0.95rem; color: var(--text-secondary); border-bottom: 1px solid var(--border); }
+        .styled-list li:last-child { border-bottom: none; }
+        .styled-list li::before { content: '>'; position: absolute; left: 8px; color: var(--accent-blue); font-weight: bold; }
+        .styled-list.danger li::before { content: '!'; color: var(--accent-red); }
+        .styled-list.success li::before { content: '✓'; color: var(--accent-green); }
+
+        .diagram { background: var(--bg-code); border: 1px solid var(--border); border-radius: 12px; padding: 20px; margin: 15px 0; }
+        .diagram-title { font-size: 0.95rem; font-weight: 600; margin-bottom: 15px; color: var(--text-secondary); }
+        .flow-container { display: flex; flex-direction: column; gap: 8px; }
+        .flow-step { display: flex; align-items: center; gap: 12px; padding: 10px 14px; background: rgba(59, 130, 246, 0.1); border-radius: 8px; border-left: 3px solid var(--accent-blue); }
+        .flow-step.attack { background: rgba(239, 68, 68, 0.1); border-left-color: var(--accent-red); }
+        .flow-step.prevent { background: rgba(16, 185, 129, 0.1); border-left-color: var(--accent-green); }
+        .flow-step.yield { background: rgba(245, 158, 11, 0.1); border-left-color: var(--accent-orange); }
+        .flow-number { width: 26px; height: 26px; border-radius: 50%; background: var(--accent-blue); display: flex; align-items: center; justify-content: center; font-size: 0.8rem; font-weight: 600; flex-shrink: 0; }
+        .flow-step.attack .flow-number { background: var(--accent-red); }
+        .flow-step.prevent .flow-number { background: var(--accent-green); }
+        .flow-step.yield .flow-number { background: var(--accent-orange); }
+        .flow-text { font-size: 0.9rem; color: var(--text-primary); }
+        .flow-text code { background: rgba(59, 130, 246, 0.15); padding: 2px 6px; border-radius: 4px; font-family: 'JetBrains Mono', monospace; font-size: 0.85rem; }
+        .flow-arrow { text-align: center; color: var(--text-dim); font-size: 1rem; margin: 2px 0; }
+
+        .card-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 18px; }
+        .card { background: var(--bg-code); border: 1px solid var(--border); border-radius: 12px; padding: 22px; }
+        .card:hover { border-color: var(--accent-blue); }
+        .card-icon { font-size: 1.8rem; margin-bottom: 12px; }
+        .card h3 { font-size: 1rem; margin-bottom: 8px; }
+        .card p { font-size: 0.85rem; color: var(--text-secondary); line-height: 1.5; }
+
+        .stats-row { display: flex; gap: 25px; margin: 25px 0; }
+        .stat { text-align: center; flex: 1; padding: 18px; background: var(--bg-code); border-radius: 12px; border: 1px solid var(--border); }
+        .stat-number { font-size: 2rem; font-weight: 800; background: linear-gradient(135deg, var(--accent-blue), var(--accent-purple)); -webkit-background-clip: text; -webkit-text-fill-color: transparent; background-clip: text; }
+        .stat-label { font-size: 0.85rem; color: var(--text-secondary); margin-top: 5px; }
+
+        .highlight-red { color: var(--accent-red); font-weight: 600; }
+        .highlight-green { color: var(--accent-green); font-weight: 600; }
+        .highlight-blue { color: var(--accent-blue); font-weight: 600; }
+        .highlight-orange { color: var(--accent-orange); font-weight: 600; }
+        .highlight-purple { color: var(--accent-purple); font-weight: 600; }
+        .highlight-cyan { color: var(--accent-cyan); font-weight: 600; }
+        .mt-20 { margin-top: 18px; } .mb-20 { margin-bottom: 18px; } .mb-10 { margin-bottom: 10px; }
+
+        .img-container { background: var(--bg-code); border: 1px solid var(--border); border-radius: 12px; padding: 10px; margin: 10px 0; text-align: center; }
+        .img-container img { width: 100%; max-height: 220px; object-fit: cover; border-radius: 8px; }
+        .img-container .caption { font-size: 0.75rem; color: var(--text-dim); margin-top: 8px; font-style: italic; }
+
+        .analogy-box { background: linear-gradient(135deg, rgba(245, 158, 11, 0.1), rgba(239, 68, 68, 0.1)); border: 1px solid var(--accent-orange); border-radius: 12px; padding: 18px; margin: 15px 0; }
+        .analogy-box h4 { color: var(--accent-orange); font-size: 0.95rem; margin-bottom: 10px; display: flex; align-items: center; gap: 8px; }
+        .analogy-box p { color: var(--text-secondary); font-size: 0.9rem; line-height: 1.6; }
+
+        .formula-box { background: var(--bg-code); border: 1px solid var(--accent-cyan); border-radius: 12px; padding: 20px; margin: 15px 0; text-align: center; }
+        .formula-box h4 { color: var(--accent-cyan); font-size: 0.9rem; margin-bottom: 12px; }
+        .formula { font-family: 'JetBrains Mono', monospace; font-size: 1.1rem; color: var(--text-primary); background: rgba(6, 182, 212, 0.1); padding: 10px 20px; border-radius: 8px; display: inline-block; }
+
+        .qa-slide { text-align: center; }
+        .qa-slide h2 { font-size: 4rem; margin-bottom: 20px; }
+        .qa-slide p { font-size: 1.3rem; color: var(--text-secondary); }
+
+        /* Navigation */
+        .progress-bar { position: fixed; top: 0; left: 0; height: 3px; background: linear-gradient(90deg, var(--accent-blue), var(--accent-purple)); transition: width 0.3s; z-index: 9999; }
+        .nav-controls { position: fixed; bottom: 25px; left: 50%; transform: translateX(-50%); display: flex; gap: 12px; align-items: center; z-index: 9999; background: rgba(15, 22, 41, 0.95); padding: 10px 22px; border-radius: 50px; border: 1px solid var(--border); backdrop-filter: blur(10px); }
+        .nav-btn { width: 42px; height: 42px; border-radius: 50%; border: 1px solid var(--border); background: var(--bg-code); color: var(--text-primary); font-size: 1.1rem; cursor: pointer; display: flex; align-items: center; justify-content: center; transition: all 0.2s; }
+        .nav-btn:hover { background: var(--accent-blue); border-color: var(--accent-blue); }
+        .nav-btn:disabled { opacity: 0.3; cursor: not-allowed; }
+        .slide-counter { font-size: 0.85rem; color: var(--text-secondary); min-width: 55px; text-align: center; }
+        .keyboard-hint { position: fixed; bottom: 80px; left: 50%; transform: translateX(-50%); font-size: 0.75rem; color: var(--text-dim); display: flex; gap: 18px; }
+        .key { display: inline-flex; align-items: center; gap: 4px; }
+        .key-icon { background: var(--bg-code); border: 1px solid var(--border); border-radius: 4px; padding: 2px 7px; font-size: 0.7rem; }
+
+        @media (max-width: 900px) {
+            .slide { padding: 30px; }
+            .content-grid { grid-template-columns: 1fr; gap: 18px; }
+            .card-grid { grid-template-columns: 1fr 1fr; }
+            .stats-row { flex-direction: column; gap: 12px; }
+            .slide-title h1 { font-size: 2.2rem; }
+            .slide-header h2 { font-size: 1.6rem; }
+        }
+    </style>
+</head>
+<body>
+    <div class="progress-bar" id="progressBar"></div>
+    <div id="presentation">
+
+        <!-- SLIDE 1: Title -->
+        <div class="slide slide-title active">
+            <img src="https://images.unsplash.com/photo-1639762681485-074b7f938ba0?w=300&h=300&fit=crop" alt="Blockchain" class="hero-img">
+            <h1>Pengenalan DeFi Engineering</h1>
+            <p class="subtitle">Token, Tokenized Vault (ERC-4626) & Yield Distribution</p>
+            <p style="margin-top: 20px; color: var(--text-dim); font-size: 0.9rem;">Workshop hands-on untuk developer Web2 yang memasuki Web3</p>
+        </div>
+
+        <!-- SLIDE 2: Agenda -->
+        <div class="slide">
+            <div class="slide-header"><h2>📋 Agenda <span class="badge badge-blue">Ringkasan</span></h2></div>
+            <div class="content-grid">
+                <div><ul class="styled-list">
+                    <li>Apa itu Token (ERC-20)?</li>
+                    <li>Apa itu DeFi?</li>
+                    <li>Tokenized Vault — ERC-4626</li>
+                    <li>Matematika Distribusi Shares</li>
+                </ul></div>
+                <div><ul class="styled-list">
+                    <li>Analogi Saham Perusahaan Publik</li>
+                    <li>Yield Distribution</li>
+                    <li>Foundry Project & Tests</li>
+                    <li>Frontend Dashboard</li>
+                </ul></div>
+            </div>
+        </div>
+
+        <!-- SLIDE 3: What is Token -->
+        <div class="slide">
+            <div class="slide-header"><h2>🪙 Apa itu Token? <span class="badge badge-blue">ERC-20</span></h2><p>Aset digital di blockchain</p></div>
+            <div class="content-grid">
+                <div>
+                    <div class="img-container">
+                        <img src="https://ethereum.org/static/eth-logo-circle-8796966f6a5583d1a5f7f6e7f4e1c9c8.svg" alt="Ethereum Token">
+                        <div class="caption">Token hidup di blockchain Ethereum</div>
+                    </div>
+                    <ul class="styled-list mt-20">
+                        <li><span class="highlight-blue">Fungible</span> — 1 USDC = 1 USDC (dapat dipertukarkan)</li>
+                        <li>Mengikuti <span class="highlight-purple">standar ERC-20</span> interface</li>
+                        <li>Dapat mewakili mata uang, poin, shares, apa pun</li>
+                        <li>Ditransfer melalui smart contract, bukan server</li>
+                    </ul>
+                </div>
+                <div>
+                    <div class="code-block info"><span class="code-label label-info">ERC-20 INTERFACE</span>
+<pre><span class="kw">interface</span> <span class="type">IERC20</span> {
+    <span class="kw">function</span> <span class="func">balanceOf</span>(<span class="type">address</span>) <span class="kw">external</span> <span class="type">view</span> <span class="type">returns</span> (<span class="type">uint256</span>);
+    <span class="kw">function</span> <span class="func">transfer</span>(<span class="type">address</span>, <span class="type">uint256</span>) <span class="kw">external</span> <span class="type">returns</span> (<span class="type">bool</span>);
+    <span class="kw">function</span> <span class="func">approve</span>(<span class="type">address</span>, <span class="type">uint256</span>) <span class="kw">external</span> <span class="type">returns</span> (<span class="type">bool</span>);
+    <span class="kw">function</span> <span class="func">transferFrom</span>(<span class="type">address</span>, <span class="type">address</span>, <span class="type">uint256</span>) <span class="kw">external</span> <span class="type">returns</span> (<span class="type">bool</span>);
+}</pre>
+                    </div>
+                    <div class="analogy-box">
+                        <h4>💡 Analogi</h4>
+                        <p>Token itu seperti <strong>chip digital</strong> di kasino. Chip itu sendiri tidak punya nilai — nilainya berasal dari apa yang dijamin oleh sistem di belakangnya yang bisa kamu tebus.</p>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- SLIDE 4: Popular Tokens -->
+        <div class="slide">
+            <div class="slide-header"><h2>🌐 Token Populer di DeFi <span class="badge badge-cyan">Ekosistem</span></h2></div>
+            <div class="stats-row">
+                <div class="stat"><div class="stat-number">USDC</div><div class="stat-label">Stablecoin — $1 = 1 USDC<br>Digunakan sebagai deposit di vault</div></div>
+                <div class="stat"><div class="stat-number">WETH</div><div class="stat-label">Wrapped Ether<br>Ethereum sebagai token ERC-20</div></div>
+                <div class="stat"><div class="stat-number">DAI</div><div class="stat-label">Decentralized Stablecoin<br>Dicetak oleh MakerDAO</div></div>
+            </div>
+            <div class="content-grid">
+                <div class="img-container">
+                    <img src="https://images.unsplash.com/photo-1642104704074-907c0698cbd9?w=600&h=300&fit=crop" alt="DeFi Protocols">
+                    <div class="caption">Ekosistem DeFi — lending, DEX, yield aggregator</div>
+                </div>
+                <div>
+                    <h3 class="mb-20 highlight-blue">Mengapa Token Penting</h3>
+                    <ul class="styled-list">
+                        <li><strong>Composability</strong> — token bekerja lintas protokol seperti balok Lego</li>
+                        <li><strong>Permissionless</strong> — siapa pun bisa membuat, mengirim, menerima</li>
+                        <li><strong>Programmable</strong> — smart contract dapat menyimpan & memindahkan token</li>
+                        <li><strong>Transparent</strong> — semua saldo tersimpan on-chain</li>
+                    </ul>
+                </div>
+            </div>
+        </div>
+
+        <!-- SLIDE 5: What is DeFi -->
+        <div class="slide">
+            <div class="slide-header"><h2>🏦 Apa itu DeFi? <span class="badge badge-purple">Decentralized Finance</span></h2><p>Layanan finansial tanpa bank</p></div>
+            <div class="content-grid">
+                <div>
+                    <div class="img-container">
+                        <img src="https://images.unsplash.com/photo-1639337208551-47e286e0f338?w=600&h=300&fit=crop" alt="DeFi">
+                        <div class="caption">Traditional Finance vs DeFi</div>
+                    </div>
+                    <ul class="styled-list success mt-20">
+                        <li><span class="highlight-green">Tanpa perantara</span> — kode menggantikan bank</li>
+                        <li><span class="highlight-green">24/7</span> — blockchain tidak pernah tidur</li>
+                        <li><span class="highlight-green">Terbuka</span> — siapa pun dengan internet bisa berpartisipasi</li>
+                        <li><span class="highlight-green">Transparan</span> — semua transaksi bersifat publik</li>
+                    </ul>
+                </div>
+                <div>
+                    <h3 class="mb-20 highlight-orange">Primitif DeFi</h3>
+                    <div class="card-grid" style="grid-template-columns: 1fr;">
+                        <div class="card"><div class="card-icon">💱</div><h3>DEX (Decentralized Exchange)</h3><p>Uniswap, Curve — swap token tanpa order book</p></div>
+                        <div class="card"><div class="card-icon">🏦</div><h3>Lending Protocol</h3><p>Aave, Compound — meminjamkan & meminjam aset</p></div>
+                        <div class="card"><div class="card-icon">🏛️</div><h3>Vault / Yield Aggregator</h3><p>Yearn, ERC-4626 — deposit, dapatkan yield otomatis</p></div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- SLIDE 6: DeFi vs TradFi -->
+        <div class="slide">
+            <div class="slide-header"><h2>⚖️ DeFi vs TradFi <span class="badge badge-blue">Perbandingan</span></h2></div>
+            <div class="content-grid">
+                <div>
+                    <div class="img-container">
+                        <img src="https://images.unsplash.com/photo-1560472354-b33ff0c44a43?w=600&h=250&fit=crop" alt="Traditional Bank">
+                        <div class="caption">Perbankan tradisional — lambat, permissioned, tidak transparan</div>
+                    </div>
+                    <h3 class="mt-20 highlight-red">Masalah TradFi</h3>
+                    <ul class="styled-list danger">
+                        <li>Butuh KYC, rekening bank, jam kerja</li>
+                        <li>Settlement lambat (berhari-hari untuk wire transfer)</li>
+                        <li>Tidak transparan — kamu tidak tahu uangmu digunakan untuk apa</li>
+                        <li>Biaya tinggi untuk lintas negara</li>
+                    </ul>
+                </div>
+                <div>
+                    <div class="img-container">
+                        <img src="https://images.unsplash.com/photo-1642104704074-907c0698cbd9?w=600&h=250&fit=crop" alt="DeFi">
+                        <div class="caption">DeFi — terbuka, cepat, transparan</div>
+                    </div>
+                    <h3 class="mt-20 highlight-green">Keunggulan DeFi</h3>
+                    <ul class="styled-list success">
+                        <li>Wallet = akun, tidak perlu KYC</li>
+                        <li>Settlement dalam hitungan detik (1 block ~12s di Ethereum)</li>
+                        <li>Semua kode open-source dan dapat diaudit</li>
+                        <li>Akses global, permissionless</li>
+                    </ul>
+                </div>
+            </div>
+        </div>
+
+        <!-- SLIDE 7: Tokenized Vault -->
+        <div class="slide">
+            <div class="slide-header"><h2>🏛️ Tokenized Vault <span class="badge badge-purple">ERC-4626</span></h2><p>Smart contract yang menyimpan aset dan menerbitkan shares</p></div>
+            <div class="content-grid">
+                <div>
+                    <div class="img-container">
+                        <img src="https://images.unsplash.com/photo-1622630998477-20aa696ecb05?w=600&h=250&fit=crop" alt="Vault">
+                        <div class="caption">Vault menyimpan aset, mint shares sebagai tanda terima</div>
+                    </div>
+                    <ul class="styled-list mt-20">
+                        <li>Deposit <span class="highlight-blue">underlying asset</span> (mis. USDC)</li>
+                        <li>Terima <span class="highlight-green">vault shares</span> (token ERC-20)</li>
+                        <li>Shares mewakili kepemilikan proporsional atas aset vault</li>
+                        <li>Yield bertambah ke semua pemegang share secara <strong>proporsional</strong></li>
+                    </ul>
+                </div>
+                <div>
+                    <h3 class="mb-20 highlight-cyan">Standar ERC-4626</h3>
+                    <div class="code-block info"><span class="code-label label-info">ERC-4626 Core Functions</span>
+<pre><span class="kw">interface</span> <span class="type">IERC4626</span> {
+    <span class="kw">function</span> <span class="func">asset</span>() <span class="kw">external</span> <span class="type">view</span> <span class="type">returns</span> (<span class="type">address</span>);
+    <span class="kw">function</span> <span class="func">totalAssets</span>() <span class="kw">external</span> <span class="type">view</span> <span class="type">returns</span> (<span class="type">uint256</span>);
+    <span class="kw">function</span> <span class="func">convertToShares</span>(<span class="type">uint256</span>) <span class="kw">external</span> <span class="type">view</span> <span class="type">returns</span> (<span class="type">uint256</span>);
+    <span class="kw">function</span> <span class="func">convertToAssets</span>(<span class="type">uint256</span>) <span class="kw">external</span> <span class="type">view</span> <span class="type">returns</span> (<span class="type">uint256</span>);
+    <span class="kw">function</span> <span class="func">deposit</span>(<span class="type">uint256</span>) <span class="kw">external</span> <span class="type">returns</span> (<span class="type">uint256</span>);
+    <span class="kw">function</span> <span class="func">withdraw</span>(<span class="type">uint256</span>) <span class="kw">external</span> <span class="type">returns</span> (<span class="type">uint256</span>);
+}</pre>
+                    </div>
+                    <p style="color: var(--text-secondary); font-size: 0.85rem; margin-top: 12px;">
+                        ERC-4626 adalah sebuah <span class="highlight-blue">standar</span> — memastikan vault apa pun bisa berinteroperasi dengan protokol DeFi mana pun.
+                    </p>
+                </div>
+            </div>
+        </div>
+
+        <!-- SLIDE 8: Public Company Stock Analogy -->
+        <div class="slide">
+            <div class="slide-header"><h2>📈 Analogi Saham Perusahaan Publik <span class="badge badge-orange">Konsep Kunci</span></h2><p>Memahami vault shares melalui traditional finance</p></div>
+            <div class="analogy-box" style="margin-bottom: 20px;">
+                <h4>🏢 Bayangkan Sebuah Perusahaan Publik</h4>
+                <p>
+                    Misalnya <strong>Perusahaan X</strong> memiliki <span class="highlight-blue">1,000 saham</span> beredar dan menyimpan <span class="highlight-green">$10,000 uang tunai</span>.<br>
+                    Setiap saham bernilai <code>$10,000 / 1,000 = $10</code>. Ini adalah <strong>book value per share</strong>.
+                </p>
+            </div>
+            <div class="content-grid">
+                <div>
+                    <h3 class="mb-20">Pemetaan Perusahaan → Vault</h3>
+                    <div class="diagram"><div class="flow-container">
+                        <div class="flow-step"><div class="flow-number">🏢</div><div class="flow-text"><strong>Perusahaan</strong> → <strong>Kontrak Vault</strong></div></div>
+                        <div class="flow-step"><div class="flow-number">💵</div><div class="flow-text"><strong>Uang Perusahaan</strong> → <strong>Saldo USDC vault</strong></div></div>
+                        <div class="flow-step"><div class="flow-number">📄</div><div class="flow-text"><strong>Saham Perusahaan</strong> → <strong>Vault shares (ERC-20)</strong></div></div>
+                        <div class="flow-step yield"><div class="flow-number">📊</div><div class="flow-text"><strong>Laba Perusahaan</strong> → <strong>Yield disetor ke vault</strong></div></div>
+                    </div></div>
+                </div>
+                <div>
+                    <h3 class="mb-20">Apa yang Terjadi Saat Perusahaan Untung?</h3>
+                    <ul class="styled-list success">
+                        <li>Perusahaan menghasilkan <span class="highlight-green">$2,000 laba</span></li>
+                        <li>Total aset = <code>$10,000 + $2,000 = $12,000</code></li>
+                        <li>Jumlah saham tetap = <span class="highlight-purple">1,000</span> (tidak ada saham baru yang dicetak!)</li>
+                        <li>Harga per saham baru = <code>$12,000 / 1,000 = $12</code></li>
+                        <li><span class="highlight-green">Setiap pemegang saham untung 20% tanpa melakukan apa pun!</span></li>
+                    </ul>
+                    <div class="analogy-box mt-20">
+                        <h4>💡 Insight Kunci</h4>
+                        <p><strong>Yield meningkatkan nilai per share, BUKAN jumlah shares.</strong> Ini persis bagaimana vault ERC-4626 bekerja.</p>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- SLIDE 9: Shares Math - Deposit -->
+        <div class="slide">
+            <div class="slide-header"><h2>🧮 Cara Menghitung Shares <span class="badge badge-cyan">Matematika Deposit</span></h2></div>
+            <div class="formula-box">
+                <h4>Formula Deposit</h4>
+                <div class="formula">shares = (amount × totalShares) / totalAssets</div>
+            </div>
+            <div class="content-grid">
+                <div>
+                    <h3 class="mb-20 highlight-blue">Skenario: Langkah demi Langkah</h3>
+                    <div class="diagram"><div class="flow-container">
+                        <div class="flow-step"><div class="flow-number">1</div><div class="flow-text"><strong>Alice</strong> deposit <code>1000 USDC</code>. Vault masih kosong.<br>→ <span class="highlight-green">Alice dapat 1000 shares</span> (aturan depositor pertama)</div></div>
+                        <div class="flow-arrow">↓</div>
+                        <div class="flow-step"><div class="flow-number">2</div><div class="flow-text">Vault menghasilkan <code>200 USDC</code> yield.<br>→ Total aset = <span class="highlight-green">1200 USDC</span>, Shares = <span class="highlight-purple">1000</span></div></div>
+                        <div class="flow-arrow">↓</div>
+                        <div class="flow-step"><div class="flow-number">3</div><div class="flow-text"><strong>Bob</strong> deposit <code>500 USDC</code>.<br>→ shares = <code>500 × 1000 / 1200</code> = <span class="highlight-green">416 shares</span></div></div>
+                        <div class="flow-arrow">↓</div>
+                        <div class="flow-step"><div class="flow-number">4</div><div class="flow-text">Sekarang: Aset = <code>1700 USDC</code>, Shares = <code>1416</code></div></div>
+                    </div></div>
+                </div>
+                <div>
+                    <h3 class="mb-20 highlight-purple">Kenapa Formula Ini?</h3>
+                    <ul class="styled-list">
+                        <li><strong>Adil untuk pemegang lama</strong> — shares Alice sekarang lebih berharga karena yield bertambah SEBELUM Bob bergabung</li>
+                        <li><strong>Adil untuk depositor baru</strong> — Bob dapat lebih sedikit shares karena vault sudah lebih bernilai</li>
+                        <li><strong>Kepemilikan proporsional</strong> — share % kamu = yourShares / totalShares</li>
+                    </ul>
+                    <div class="analogy-box mt-20">
+                        <h4>🏢 Analogi Perusahaan</h4>
+                        <p>Jika Perusahaan X sekarang bernilai $12,000 (setelah laba), investor baru harus bayar lebih per saham. Mereka tidak bisa beli di harga lama $10!</p>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- SLIDE 10: Shares Math - Withdraw -->
+        <div class="slide">
+            <div class="slide-header"><h2>🧮 Matematika Withdraw <span class="badge badge-cyan">Penebusan</span></h2></div>
+            <div class="formula-box">
+                <h4>Formula Withdraw</h4>
+                <div class="formula">amount = (shares × totalAssets) / totalShares</div>
+            </div>
+            <div class="content-grid">
+                <div>
+                    <h3 class="mb-20 highlight-green">Alice Withdraw</h3>
+                    <div class="diagram"><div class="flow-container">
+                        <div class="flow-step"><div class="flow-number">1</div><div class="flow-text">Alice punya <code>1000 shares</code></div></div>
+                        <div class="flow-step"><div class="flow-number">2</div><div class="flow-text">Vault: Aset = <code>1700 USDC</code>, Shares = <code>1416</code></div></div>
+                        <div class="flow-step yield"><div class="flow-number">3</div><div class="flow-text">amount = <code>1000 × 1700 / 1416</code> = <span class="highlight-green">1199 USDC</span></div></div>
+                        <div class="flow-step prevent"><div class="flow-number">4</div><div class="flow-text">Alice deposit 1000, withdraw 1199 → <span class="highlight-green">+199 untung! 🎉</span></div></div>
+                    </div></div>
+                </div>
+                <div>
+                    <h3 class="mb-20 highlight-blue">Bob Withdraw</h3>
+                    <div class="diagram"><div class="flow-container">
+                        <div class="flow-step"><div class="flow-number">1</div><div class="flow-text">Bob punya <code>416 shares</code></div></div>
+                        <div class="flow-step"><div class="flow-number">2</div><div class="flow-text">amount = <code>416 × 1700 / 1416</code> = <span class="highlight-green">498 USDC</span></div></div>
+                        <div class="flow-step prevent"><div class="flow-number">3</div><div class="flow-text">Bob deposit 500, withdraw 498 → <span class="highlight-red">-2 (kerugian pembulatan)</span></div></div>
+                    </div></div>
+                    <div class="analogy-box mt-20">
+                        <h4>⚠️ Catatan tentang Pembulatan (Rounding)</h4>
+                        <p>Pembagian integer di Solidity memotong hasil. Di production, kamu akan pakai library seperti <code>Math.sol</code> dari OpenZeppelin untuk menangani arah pembulatan. Untuk demo ini, perbedaan pembulatan kecil masih bisa diterima.</p>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- SLIDE 11: Yield Distribution -->
+        <div class="slide">
+            <div class="slide-header"><h2>📊 Yield Distribution <span class="badge badge-orange">Keajaibannya</span></h2><p>Bagaimana yield bertambah ke semua pemegang share secara otomatis</p></div>
+            <div class="content-grid">
+                <div>
+                    <div class="diagram"><div class="diagram-title">🟢 Cara Yield Bekerja di Vault</div><div class="flow-container">
+                        <div class="flow-step yield"><div class="flow-number">1</div><div class="flow-text">Seseorang mengirim USDC langsung ke vault (yield)</div></div>
+                        <div class="flow-arrow">↓</div>
+                        <div class="flow-step"><div class="flow-number">2</div><div class="flow-text"><code>totalAssets</code> bertambah, <code>totalShares</code> tetap sama</div></div>
+                        <div class="flow-arrow">↓</div>
+                        <div class="flow-step prevent"><div class="flow-number">3</div><div class="flow-text">Setiap share sekarang bernilai LEBIH BANYAK USDC</div></div>
+                        <div class="flow-arrow">↓</div>
+                        <div class="flow-step prevent"><div class="flow-number">4</div><div class="flow-text">Tidak perlu aksi dari pemegang share! 🎉</div></div>
+                    </div></div>
+                </div>
+                <div>
+                    <h3 class="mb-20 highlight-red">Bug di Kode Kita</h3>
+                    <div class="code-block vulnerable"><span class="code-label label-vulnerable">BUG</span>
+<pre><span class="comment">// ❌ SALAH: mencoba transferFrom caller</span>
+<span class="kw">function</span> <span class="func">distributeYield</span>(<span class="type">uint256</span> amount) <span class="kw">public</span> {
+    IERC20(usdc).<span class="func">transferFrom</span>(<span class="variable">msg.sender</span>, <span class="kw">address</span>(<span class="kw">this</span>), amount);
+}</pre>
+                    </div>
+                    <h3 class="mb-20 mt-20 highlight-green">Perbaikannya</h3>
+                    <div class="code-block secure"><span class="code-label label-secure">BENAR</span>
+<pre><span class="comment">// ✅ Yield dikirim LANGSUNG ke vault</span>
+<span class="comment">// Tidak perlu transferFrom!</span>
+<span class="kw">function</span> <span class="func">distributeYield</span>(<span class="type">uint256</span> amount) <span class="kw">public</span> {
+    IERC20(usdc).<span class="func">transferFrom</span>(<span class="variable">msg.sender</span>, <span class="kw">address</span>(<span class="kw">this</span>), amount);
+}
+<span class="comment">// Tapi caller harus approve dulu!</span>
+<span class="comment">// Lebih baik: kirim USDC langsung ke alamat vault</span></pre>
+                    </div>
+                    <div class="analogy-box mt-20">
+                        <h4>💡 Konsep Kunci</h4>
+                        <p>Yield hanyalah <strong>USDC tambahan di vault</strong>. Tidak ada minting, tidak ada burning. Rasio shares-to-assets berubah otomatis karena totalAssets naik.</p>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- SLIDE 12: Complete Vault Code -->
+        <div class="slide">
+            <div class="slide-header"><h2>📝 Kontrak Vault Lengkap <span class="badge badge-green">Implementasi</span></h2></div>
+            <div class="code-block secure" style="max-height: 500px; overflow-y: auto;"><span class="code-label label-secure">Vault.sol</span>
+<pre><span class="comment">// SPDX-License-Identifier: UNLICENSED</span>
+<span class="kw">pragma solidity</span> <span class="number">^0.8.13</span>;
+
+<span class="kw">import</span> {<span class="type">ERC20</span>} <span class="string">"@openzeppelin/contracts/token/ERC20/ERC20.sol"</span>;
+<span class="kw">import</span> {<span class="type">IERC20</span>} <span class="string">"@openzeppelin/contracts/token/ERC20/IERC20.sol"</span>;
+
+<span class="kw">contract</span> <span class="type">Vault</span> <span class="kw">is</span> <span class="type">ERC20</span> {
+    <span class="type">address</span> <span class="kw">public</span> usdc;
+
+    <span class="kw">constructor</span>(<span class="type">address</span> _usdc) <span class="type">ERC20</span>(<span class="string">"Vault"</span>, <span class="string">"VAULT"</span>) {
+        usdc <span class="operator">=</span> _usdc;
+    }
+
+    <span class="comment">// Deposit USDC, receive vault shares</span>
+    <span class="kw">function</span> <span class="func">deposit</span>(<span class="type">uint256</span> amount) <span class="kw">public</span> {
+        <span class="type">uint256</span> totalAsset <span class="operator">=</span> IERC20(usdc).<span class="func">balanceOf</span>(<span class="kw">address</span>(<span class="kw">this</span>));
+        <span class="type">uint256</span> totalShares <span class="operator">=</span> <span class="func">totalSupply</span>();
+
+        <span class="type">uint256</span> shares <span class="operator">=</span> <span class="number">0</span>;
+        <span class="kw">if</span> (totalShares <span class="operator">==</span> <span class="number">0</span>) {
+            shares <span class="operator">=</span> amount; <span class="comment">// First depositor: 1:1 ratio</span>
+        } <span class="kw">else</span> {
+            shares <span class="operator">=</span> amount <span class="operator">*</span> totalShares <span class="operator">/</span> totalAsset;
+        }
+
+        IERC20(usdc).<span class="func">transferFrom</span>(<span class="variable">msg.sender</span>, <span class="kw">address</span>(<span class="kw">this</span>), amount);
+        <span class="func">_mint</span>(<span class="variable">msg.sender</span>, shares);
+    }
+
+    <span class="comment">// Burn shares, receive USDC</span>
+    <span class="kw">function</span> <span class="func">withdraw</span>(<span class="type">uint256</span> shares) <span class="kw">public</span> {
+        <span class="type">uint256</span> totalAsset <span class="operator">=</span> IERC20(usdc).<span class="func">balanceOf</span>(<span class="kw">address</span>(<span class="kw">this</span>));
+        <span class="type">uint256</span> totalShares <span class="operator">=</span> <span class="func">totalSupply</span>();
+        <span class="type">uint256</span> amount <span class="operator">=</span> shares <span class="operator">*</span> totalAsset <span class="operator">/</span> totalShares;
+
+        <span class="func">_burn</span>(<span class="variable">msg.sender</span>, shares);
+        IERC20(usdc).<span class="func">transfer</span>(<span class="variable">msg.sender</span>, amount);
+    }
+
+    <span class="comment">// Distribute yield — caller must approve USDC first</span>
+    <span class="kw">function</span> <span class="func">distributeYield</span>(<span class="type">uint256</span> amount) <span class="kw">public</span> {
+        IERC20(usdc).<span class="func">transferFrom</span>(<span class="variable">msg.sender</span>, <span class="kw">address</span>(<span class="kw">this</span>), amount);
+    }
+
+    <span class="comment">// Helper: current price per share</span>
+    <span class="kw">function</span> <span class="func">pricePerShare</span>() <span class="kw">public</span> <span class="modifier">view</span> <span class="type">returns</span> (<span class="type">uint256</span>) {
+        <span class="kw">if</span> (<span class="func">totalSupply</span>() <span class="operator">==</span> <span class="number">0</span>) <span class="kw">return</span> <span class="number">1e6</span>; <span class="comment">// 1:1 for USDC (6 decimals)</span>
+        <span class="kw">return</span> IERC20(usdc).<span class="func">balanceOf</span>(<span class="kw">address</span>(<span class="kw">this</span>)) <span class="operator">*</span> <span class="number">1e6</span> <span class="operator">/</span> <span class="func">totalSupply</span>();
+    }
+}</pre>
+            </div>
+        </div>
+
+        <!-- SLIDE 13: Architecture Diagram -->
+        <div class="slide">
+            <div class="slide-header"><h2>🏗️ Arsitektur Sistem <span class="badge badge-blue">Overview</span></h2></div>
+            <div style="text-align: center;">
+                <svg viewBox="0 0 800 400" style="max-width: 900px; width: 100%;">
+                    <!-- Users -->
+                    <rect x="50" y="50" width="150" height="80" rx="12" fill="#1a1f35" stroke="#10b981" stroke-width="2"/>
+                    <text x="125" y="80" text-anchor="middle" fill="#10b981" font-size="14" font-weight="bold">Alice</text>
+                    <text x="125" y="100" text-anchor="middle" fill="#94a3b8" font-size="11">1000 USDC</text>
+                    <text x="125" y="115" text-anchor="middle" fill="#94a3b8" font-size="11">1000 shares</text>
+
+                    <rect x="50" y="180" width="150" height="80" rx="12" fill="#1a1f35" stroke="#3b82f6" stroke-width="2"/>
+                    <text x="125" y="210" text-anchor="middle" fill="#3b82f6" font-size="14" font-weight="bold">Bob</text>
+                    <text x="125" y="230" text-anchor="middle" fill="#94a3b8" font-size="11">500 USDC</text>
+                    <text x="125" y="245" text-anchor="middle" fill="#94a3b8" font-size="11">416 shares</text>
+
+                    <rect x="50" y="310" width="150" height="80" rx="12" fill="#1a1f35" stroke="#f59e0b" stroke-width="2"/>
+                    <text x="125" y="340" text-anchor="middle" fill="#f59e0b" font-size="14" font-weight="bold">Penyedia Yield</text>
+                    <text x="125" y="360" text-anchor="middle" fill="#94a3b8" font-size="11">200 USDC yield</text>
+
+                    <!-- Vault -->
+                    <rect x="350" y="100" width="200" height="200" rx="16" fill="#1a1f35" stroke="#8b5cf6" stroke-width="3"/>
+                    <text x="450" y="140" text-anchor="middle" fill="#8b5cf6" font-size="18" font-weight="bold">🏛️ Vault</text>
+                    <text x="450" y="170" text-anchor="middle" fill="#f1f5f9" font-size="13">ERC-20 Shares</text>
+                    <text x="450" y="190" text-anchor="middle" fill="#94a3b8" font-size="12">totalSupply: 1416</text>
+                    <rect x="370" y="210" width="160" height="70" rx="8" fill="#0f1629" stroke="#3b82f6" stroke-width="1"/>
+                    <text x="450" y="235" text-anchor="middle" fill="#3b82f6" font-size="13">Saldo USDC</text>
+                    <text x="450" y="258" text-anchor="middle" fill="#10b981" font-size="16" font-weight="bold">1,700 USDC</text>
+
+                    <!-- Arrows from users to vault -->
+                    <line x1="200" y1="90" x2="340" y2="160" stroke="#10b981" stroke-width="2" marker-end="url(#arrowGreen)"/>
+                    <line x1="200" y1="220" x2="340" y2="220" stroke="#3b82f6" stroke-width="2" marker-end="url(#arrowBlue)"/>
+                    <line x1="200" y1="350" x2="340" y2="280" stroke="#f59e0b" stroke-width="2" marker-end="url(#arrowOrange)"/>
+
+                    <!-- Price -->
+                    <rect x="620" y="130" width="150" height="100" rx="12" fill="#1a1f35" stroke="#06b6d4" stroke-width="2"/>
+                    <text x="695" y="160" text-anchor="middle" fill="#06b6d4" font-size="14" font-weight="bold">Harga/Share</text>
+                    <text x="695" y="190" text-anchor="middle" fill="#10b981" font-size="20" font-weight="bold">$1.20</text>
+                    <text x="695" y="210" text-anchor="middle" fill="#94a3b8" font-size="11">↑ dari $1.00</text>
+
+                    <line x1="550" y1="200" x2="615" y2="180" stroke="#06b6d4" stroke-width="2"/>
+
+                    <!-- Arrow markers -->
+                    <defs>
+                        <marker id="arrowGreen" markerWidth="10" markerHeight="7" refX="10" refY="3.5" orient="auto"><polygon points="0 0, 10 3.5, 0 7" fill="#10b981"/></marker>
+                        <marker id="arrowBlue" markerWidth="10" markerHeight="7" refX="10" refY="3.5" orient="auto"><polygon points="0 0, 10 3.5, 0 7" fill="#3b82f6"/></marker>
+                        <marker id="arrowOrange" markerWidth="10" markerHeight="7" refX="10" refY="3.5" orient="auto"><polygon points="0 0, 10 3.5, 0 7" fill="#f59e0b"/></marker>
+                    </defs>
+                </svg>
+            </div>
+        </div>
+
+        <!-- SLIDE 14: Demo - Foundry -->
+        <div class="slide">
+            <div class="slide-header"><h2>🔧 Foundry Project <span class="badge badge-blue">Development</span></h2><p>Build, test, dan deploy dengan Foundry</p></div>
+            <div class="content-grid">
+                <div>
+                    <div class="img-container">
+                        <img src="https://book.getfoundry.sh/images/foundry-logo.svg" alt="Foundry" style="max-height: 120px;">
+                        <div class="caption">Foundry — toolkit Ethereum yang sangat cepat</div>
+                    </div>
+                    <h3 class="mt-20 highlight-blue">Struktur Project</h3>
+                    <div class="code-block info" style="font-size: 0.85rem;">
+<pre>vault-project/
+├── src/
+│   └── Vault.sol        <span class="comment"># Kontrak vault kita</span>
+├── test/
+│   └── Vault.t.sol      <span class="comment"># Test suite</span>
+├── script/
+│   └── Deploy.s.sol     <span class="comment"># Script deployment</span>
+├── foundry.toml
+└── lib/
+    └── forge-std/       <span class="comment"># Library testing</span></pre>
+                    </div>
+                </div>
+                <div>
+                    <h3 class="mb-20 highlight-green">Commands</h3>
+                    <div class="code-block" style="font-size: 0.85rem;">
+<pre><span class="comment"># Install dependencies</span>
+<span class="func">forge</span> init
+<span class="func">forge</span> install OpenZeppelin/openzeppelin-contracts
+
+<span class="comment"># Build</span>
+<span class="func">forge</span> build
+
+<span class="comment"># Jalankan tests</span>
+<span class="func">forge</span> test -vvv
+
+<span class="comment"># Mulai local chain</span>
+<span class="func">anvil</span>
+
+<span class="comment"># Deploy</span>
+<span class="func">forge</span> script script/Deploy.s.sol \
+  --rpc-url http://localhost:8545 \
+  --broadcast</pre>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- SLIDE 15: Test Walkthrough -->
+        <div class="slide">
+            <div class="slide-header"><h2>🧪 Walkthrough Test <span class="badge badge-green">Quality Assurance</span></h2></div>
+            <div class="code-block secure" style="max-height: 480px; overflow-y: auto;"><span class="code-label label-secure">Vault.t.sol</span>
+<pre><span class="comment">// SPDX-License-Identifier: UNLICENSED</span>
+<span class="kw">pragma solidity</span> <span class="number">^0.8.13</span>;
+
+<span class="kw">import</span> {<span class="type">Test</span>} <span class="string">"forge-std/Test.sol"</span>;
+<span class="kw">import</span> {<span class="type">Vault</span>} <span class="string">"../src/Vault.sol"</span>;
+<span class="kw">import</span> {<span class="type">MockERC20</span>} <span class="string">"./MockERC20.sol"</span>;
+
+<span class="kw">contract</span> <span class="type">VaultTest</span> <span class="kw">is</span> <span class="type">Test</span> {
+    <span class="type">Vault</span> vault;
+    <span class="type">MockERC20</span> usdc;
+    <span class="type">address</span> alice <span class="operator">=</span> <span class="func">makeAddr</span>(<span class="string">"alice"</span>);
+    <span class="type">address</span> bob <span class="operator">=</span> <span class="func">makeAddr</span>(<span class="string">"bob"</span>);
+
+    <span class="kw">function</span> <span class="func">setUp</span>() <span class="kw">public</span> {
+        usdc <span class="operator">=</span> <span class="kw">new</span> <span class="type">MockERC20</span>(<span class="string">"USDC"</span>, <span class="string">"USDC"</span>);
+        vault <span class="operator">=</span> <span class="kw">new</span> <span class="type">Vault</span>(<span class="type">address</span>(usdc));
+    }
+
+    <span class="kw">function</span> <span class="func">test_FirstDeposit_OneToOneShares</span>() <span class="kw">public</span> {
+        <span class="type">uint256</span> amount <span class="operator">=</span> <span class="number">1000</span> * <span class="number">1e6</span>;
+        usdc.<span class="func">mint</span>(alice, amount);
+
+        vm.<span class="func">startPrank</span>(alice);
+        usdc.<span class="func">approve</span>(<span class="type">address</span>(vault), amount);
+        vault.<span class="func">deposit</span>(amount);
+        vm.<span class="func">stopPrank</span>();
+
+        <span class="func">assertEq</span>(vault.<span class="func">balanceOf</span>(alice), amount);
+        <span class="func">assertEq</span>(vault.<span class="func">pricePerShare</span>(), <span class="number">1e6</span>);
+    }
+
+    <span class="kw">function</span> <span class="func">test_YieldIncreasesPricePerShare</span>() <span class="kw">public</span> {
+        <span class="comment">// Alice deposits</span>
+        usdc.<span class="func">mint</span>(alice, <span class="number">1000</span> * <span class="number">1e6</span>);
+        vm.<span class="func">startPrank</span>(alice);
+        usdc.<span class="func">approve</span>(<span class="type">address</span>(vault), <span class="number">1000</span> * <span class="number">1e6</span>);
+        vault.<span class="func">deposit</span>(<span class="number">1000</span> * <span class="number">1e6</span>);
+        vm.<span class="func">stopPrank</span>();
+
+        <span class="comment">// Distribute yield</span>
+        usdc.<span class="func">mint</span>(<span class="func">address</span>(<span class="kw">this</span>), <span class="number">200</span> * <span class="number">1e6</span>);
+        usdc.<span class="func">approve</span>(<span class="type">address</span>(vault), <span class="number">200</span> * <span class="number">1e6</span>);
+        vault.<span class="func">distributeYield</span>(<span class="number">200</span> * <span class="number">1e6</span>);
+
+        <span class="comment">// Price per share should increase</span>
+        <span class="type">uint256</span> price <span class="operator">=</span> vault.<span class="func">pricePerShare</span>();
+        <span class="func">assertTrue</span>(price <span class="operator">></span> <span class="number">1e6</span>);
+    }
+
+    <span class="kw">function</span> <span class="func">test_WithdrawReturnsCorrectAmount</span>() <span class="kw">public</span> {
+        usdc.<span class="func">mint</span>(alice, <span class="number">1000</span> * <span class="number">1e6</span>);
+        vm.<span class="func">startPrank</span>(alice);
+        usdc.<span class="func">approve</span>(<span class="type">address</span>(vault), <span class="number">1000</span> * <span class="number">1e6</span>);
+        vault.<span class="func">deposit</span>(<span class="number">1000</span> * <span class="number">1e6</span>);
+
+        <span class="type">uint256</span> shares <span class="operator">=</span> vault.<span class="func">balanceOf</span>(alice);
+        vault.<span class="func">withdraw</span>(shares);
+        vm.<span class="func">stopPrank</span>();
+
+        <span class="func">assertEq</span>(usdc.<span class="func">balanceOf</span>(alice), <span class="number">1000</span> * <span class="number">1e6</span>);
+        <span class="func">assertEq</span>(vault.<span class="func">balanceOf</span>(alice), <span class="number">0</span>);
+    }
+}</pre>
+            </div>
+        </div>
+
+        <!-- SLIDE 16: Frontend Dashboard -->
+        <div class="slide">
+            <div class="slide-header"><h2>🖥️ Frontend Dashboard <span class="badge badge-cyan">Vite + Wagmi</span></h2><p>UI sederhana untuk berinteraksi dengan vault</p></div>
+            <div class="content-grid">
+                <div>
+                    <div class="img-container">
+                        <img src="https://wagmi.sh/logo.svg" alt="Wagmi" style="max-height: 100px;">
+                        <div class="caption">Wagmi — React hooks untuk Ethereum</div>
+                    </div>
+                    <h3 class="mt-20 highlight-blue">Tech Stack</h3>
+                    <ul class="styled-list">
+                        <li><span class="highlight-blue">Vite</span> — dev server & bundler cepat</li>
+                        <li><span class="highlight-purple">Wagmi</span> — koneksi wallet & interaksi kontrak</li>
+                        <li><span class="highlight-green">Viem</span> — Ethereum client type-safe</li>
+                        <li><span class="highlight-orange">Akun bawaan Anvil</span> — tidak perlu MetaMask untuk demo</li>
+                    </ul>
+                </div>
+                <div>
+                    <h3 class="mb-20 highlight-green">Fitur Dashboard</h3>
+                    <div class="card-grid" style="grid-template-columns: 1fr;">
+                        <div class="card"><div class="card-icon">👛</div><h3>Wallet Connect</h3><p>Inject akun Anvil via custom provider — tidak perlu extension</p></div>
+                        <div class="card"><div class="card-icon">💰</div><h3>UI Deposit</h3><p>Masukkan jumlah USDC → approve → deposit → lihat shares yang di-mint</p></div>
+                        <div class="card"><div class="card-icon">📊</div><h3>Statistik Vault</h3><p>Tampilkan total aset, harga per share, saldo pengguna</p></div>
+                        <div class="card"><div class="card-icon">📤</div><h3>Withdraw</h3><p>Burn shares → terima USDC kembali</p></div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- SLIDE 17: Summary -->
+        <div class="slide">
+            <div class="slide-header"><h2>🎯 Rangkuman <span class="badge badge-green">Poin Penting</span></h2></div>
+            <div class="stats-row">
+                <div class="stat"><div class="stat-number">1</div><div class="stat-label">Token adalah programmable money — ERC-20 adalah standarnya</div></div>
+                <div class="stat"><div class="stat-number">2</div><div class="stat-label">Vault shares = kepemilikan proporsional atas aset</div></div>
+                <div class="stat"><div class="stat-number">3</div><div class="stat-label">Yield meningkatkan harga/share, bukan jumlah shares</div></div>
+            </div>
+            <div class="content-grid mt-20">
+                <div>
+                    <h3 class="mb-20 highlight-purple">Apa yang Kita Bangun</h3>
+                    <ul class="styled-list success">
+                        <li>Vault sederhana bergaya ERC-4626 dalam Solidity</li>
+                        <li>Foundry test suite membuktikan matematikanya benar</li>
+                        <li>Script deployment untuk Anvil local chain</li>
+                        <li>Frontend dashboard dengan Vite + Wagmi</li>
+                    </ul>
+                </div>
+                <div>
+                    <h3 class="mb-20 highlight-blue">Langkah Selanjutnya</h3>
+                    <ul class="styled-list">
+                        <li>Full ERC-4626 compliance (previewRedeem, dll.)</li>
+                        <li>Tambahkan strategy layer (lend, provide LP, stake)</li>
+                        <li>Manajemen fees (performance fee, management fee)</li>
+                        <li>Security audit sebelum mainnet</li>
+                    </ul>
+                </div>
+            </div>
+        </div>
+
+        <!-- SLIDE 18: Q&A -->
+        <div class="slide qa-slide">
+            <h2>🙋 Ada Pertanyaan?</h2>
+            <p>Mari bangun DeFi bersama.</p>
+            <div style="margin-top: 40px;">
+                <img src="https://images.unsplash.com/photo-1639762681057-001322d325b8?w=400&h=200&fit=crop" alt="Blockchain" style="border-radius: 12px; max-width: 500px;">
+            </div>
+        </div>
+
+    </div>
+
+    <!-- Navigation -->
+    <div class="nav-controls">
+        <button class="nav-btn" id="prevBtn" onclick="changeSlide(-1)">◀</button>
+        <span class="slide-counter" id="slideCounter">1 / 18</span>
+        <button class="nav-btn" id="nextBtn" onclick="changeSlide(1)">▶</button>
+    </div>
+    <div class="keyboard-hint">
+        <span class="key"><span class="key-icon">←</span> Sebelumnya</span>
+        <span class="key"><span class="key-icon">→</span> Selanjutnya</span>
+        <span class="key"><span class="key-icon">F</span> Layar Penuh</span>
+    </div>
+
+    <script>
+        let currentSlide = 0;
+        const slides = document.querySelectorAll('.slide');
+        const totalSlides = slides.length;
+
+        function updateSlide() {
+            slides.forEach((s, i) => s.classList.toggle('active', i === currentSlide));
+            document.getElementById('prevBtn').disabled = currentSlide === 0;
+            document.getElementById('nextBtn').disabled = currentSlide === totalSlides - 1;
+            document.getElementById('slideCounter').textContent = `${currentSlide + 1} / ${totalSlides}`;
+            document.getElementById('progressBar').style.width = `${((currentSlide + 1) / totalSlides) * 100}%`;
+        }
+
+        function changeSlide(dir) {
+            const next = currentSlide + dir;
+            if (next >= 0 && next < totalSlides) { currentSlide = next; updateSlide(); }
+        }
+
+        document.addEventListener('keydown', e => {
+            if (e.key === 'ArrowRight' || e.key === ' ') changeSlide(1);
+            if (e.key === 'ArrowLeft') changeSlide(-1);
+            if (e.key === 'f') document.documentElement.requestFullscreen?.();
+        });
+
+        updateSlide();
+    </script>
+</body>
+</html>
